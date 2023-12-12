@@ -707,6 +707,7 @@ typedef struct _rfbClientRec {
     int tightPngDstDataLen;
 #endif
 #endif
+    int tightEncodingSupport; /* RealVNC JPEG Support */
 } rfbClientRec, *rfbClientPtr;
 
 /**

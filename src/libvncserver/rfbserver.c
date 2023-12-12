@@ -448,6 +448,7 @@ rfbNewTCPOrUDPClient(rfbScreenInfoPtr rfbScreen,
       cl->useExtDesktopSize = FALSE;
       cl->requestedDesktopSizeChange = 0;
       cl->lastDesktopSizeChangeError = 0;
+      cl->tightEncodingSupport = FALSE; /* RealVNC JPEG Support */
 
 #ifdef LIBVNCSERVER_HAVE_LIBZ
       cl->compStreamInited = FALSE;
@@ -1048,6 +1049,7 @@ rfbSendSupportedEncodings(rfbClientPtr cl)
 #endif
 #ifdef LIBVNCSERVER_HAVE_LIBJPEG
 	rfbEncodingTight,
+       rfbEncodingJPEG, /* RealVNC JPEG Support */
 #endif
 #ifdef LIBVNCSERVER_HAVE_LIBPNG
 	rfbEncodingTightPng,
@@ -2335,7 +2337,7 @@ rfbProcessClientNormalMessage(rfbClientPtr cl)
 #endif
 #endif
 
-
+        cl->tightEncodingSupport = FALSE; /* RealVNC JPEG Support */
         for (i = 0; i < msg.se.nEncodings; i++) {
             if ((n = rfbReadExact(cl, (char *)&enc, 4)) <= 0) {
                 if (n != 0)
@@ -2344,6 +2346,9 @@ rfbProcessClientNormalMessage(rfbClientPtr cl)
                 return;
             }
             enc = Swap32IfLE(enc);
+            /* RealVNC JPEG Support */
+            if(rfbEncodingTight == enc)
+                cl->tightEncodingSupport = TRUE;
 
             switch (enc) {
 
@@ -2361,6 +2366,7 @@ rfbProcessClientNormalMessage(rfbClientPtr cl)
             case rfbEncodingZYWRLE:
 #ifdef LIBVNCSERVER_HAVE_LIBJPEG
 	    case rfbEncodingTight:
+        case rfbEncodingJPEG: /* RealVNC JPEG Support */
 #endif
 #endif
 #ifdef LIBVNCSERVER_HAVE_LIBPNG
@@ -3388,6 +3394,9 @@ rfbSendFramebufferUpdate(rfbClientPtr cl,
 	}
 	sraRgnReleaseIterator(i); i=NULL;
 #ifdef LIBVNCSERVER_HAVE_LIBJPEG
+    /* RealVNC JPEG Support */
+    } else if (cl->preferredEncoding == rfbEncodingJPEG) {
+    nUpdateRegionRects = 0;
     } else if (cl->preferredEncoding == rfbEncodingTight) {
 	nUpdateRegionRects = 0;
 
@@ -3449,6 +3458,7 @@ rfbSendFramebufferUpdate(rfbClientPtr cl,
 #ifdef LIBVNCSERVER_HAVE_LIBJPEG
 	   /* Tight encoding counts the rectangles differently */
 	   && cl->preferredEncoding != rfbEncodingTight
+          && cl->preferredEncoding != rfbEncodingJPEG /* RealVNC JPEG Support */
 #endif
 #endif
 #ifdef LIBVNCSERVER_HAVE_LIBPNG
@@ -3575,7 +3585,6 @@ rfbSendFramebufferUpdate(rfbClientPtr cl,
 updateFailed:
 	result = FALSE;
     }
-
     if (!cl->enableCursorShapeUpdates) {
       rfbHideCursor(cl);
     }
@@ -3907,7 +3916,6 @@ rfbSendUpdateBuf(rfbClientPtr cl)
         rfbCloseClient(cl);
         return FALSE;
     }
-
     cl->ublen = 0;
     return TRUE;
 }
@@ -4169,5 +4177,3 @@ rfbProcessUDPInput(rfbScreenInfoPtr rfbScreen)
 	rfbDisconnectUDPSock(rfbScreen);
     }
 }
-
-

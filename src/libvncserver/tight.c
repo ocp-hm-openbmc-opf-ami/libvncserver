@@ -737,8 +737,9 @@ rfbSendTightHeader(rfbClientPtr cl,
                 int h)
 {
     rfbFramebufferUpdateRectHeader rect;
-
-    if (cl->ublen + sz_rfbFramebufferUpdateRectHeader > UPDATE_BUF_SIZE) {
+    /* RealVNC JPEG Support */
+    int len = (cl->tightEncodingSupport ? sz_rfbFramebufferUpdateRectHeader : 12);
+    if (cl->ublen + len > UPDATE_BUF_SIZE) {
         if (!rfbSendUpdateBuf(cl))
             return FALSE;
     }
@@ -750,12 +751,12 @@ rfbSendTightHeader(rfbClientPtr cl,
     rect.encoding = Swap32IfLE(cl->tightEncoding);
 
     memcpy(&cl->updateBuf[cl->ublen], (char *)&rect,
-           sz_rfbFramebufferUpdateRectHeader);
-    cl->ublen += sz_rfbFramebufferUpdateRectHeader;
+           len);
+    cl->ublen += len;
 
     rfbStatRecordEncodingSent(cl, cl->tightEncoding,
-                              sz_rfbFramebufferUpdateRectHeader,
-                              sz_rfbFramebufferUpdateRectHeader
+                              len,
+                              len
                                   + w * (cl->format.bitsPerPixel / 8) * h);
 
     return TRUE;
@@ -1057,16 +1058,19 @@ rfbBool rfbSendCompressedDataTight(rfbClientPtr cl, char *buf,
 {
     int i, portionLen;
 
-    cl->updateBuf[cl->ublen++] = compressedLen & 0x7F;
-    rfbStatRecordEncodingSentAdd(cl, cl->tightEncoding, 1);
-    if (compressedLen > 0x7F) {
-        cl->updateBuf[cl->ublen-1] |= 0x80;
-        cl->updateBuf[cl->ublen++] = compressedLen >> 7 & 0x7F;
+    if (cl->tightEncodingSupport) /* RealVNC JPEG Support */
+    {
+        cl->updateBuf[cl->ublen++] = compressedLen & 0x7F;
         rfbStatRecordEncodingSentAdd(cl, cl->tightEncoding, 1);
-        if (compressedLen > 0x3FFF) {
+        if (compressedLen > 0x7F) {
             cl->updateBuf[cl->ublen-1] |= 0x80;
-            cl->updateBuf[cl->ublen++] = compressedLen >> 14 & 0xFF;
+            cl->updateBuf[cl->ublen++] = compressedLen >> 7 & 0x7F;
             rfbStatRecordEncodingSentAdd(cl, cl->tightEncoding, 1);
+            if (compressedLen > 0x3FFF) {
+                cl->updateBuf[cl->ublen-1] |= 0x80;
+                cl->updateBuf[cl->ublen++] = compressedLen >> 14 & 0xFF;
+                rfbStatRecordEncodingSentAdd(cl, cl->tightEncoding, 1);
+            }
         }
     }
 
