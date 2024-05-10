@@ -178,13 +178,34 @@ rfbInitSockets(rfbScreenInfoPtr rfbScreen)
     rfbScreen->socketState = RFB_SOCKET_READY;
 
 #ifdef LIBVNCSERVER_WITH_SYSTEMD
+    rfbLog("sytemd socket activation support is enabled\n");
     if (sd_listen_fds(0) == 1)
     {
         rfbSocket sock = SD_LISTEN_FDS_START + 0;
         if (sd_is_socket(sock, AF_UNSPEC, 0, 0))
             rfbNewConnectionFromSock(rfbScreen, sock);
-        else if (sd_is_socket(sock, AF_UNSPEC, 0, 1))
+        else if (sd_is_socket(sock, AF_UNSPEC, 0, 1)) {
+            struct sockaddr_storage sa;
+            int sa_len = sizeof(sa);
+            char hoststr[NI_MAXHOST];
+            char portstr[NI_MAXSERV];
+            /* Retrieve the Local address asociated with socket */
+            if (getsockname(sock, (struct sockaddr *)&sa, &sa_len) == 0 &&
+                getnameinfo((struct sockaddr *)&sa, sa_len, hoststr, sizeof(hoststr),
+                            portstr, sizeof(portstr), NI_NUMERICHOST | NI_NUMERICSERV) == 0) {
+                rfbLog(" Listening for VNC connections at address %s:%s\n", hoststr, portstr);
+                rfbScreen->port = atoi(portstr);
+            }else{
+                rfbLogPerror("Error retrieving nameinfo of socket received from systemd\n");
+            }
+
+            FD_ZERO(&(rfbScreen->allFds));
+            rfbScreen->listenSock = sock;
+            FD_SET(rfbScreen->listenSock, &(rfbScreen->allFds));
+            rfbScreen->maxFd = rfbScreen->listenSock;
+
             rfbProcessNewConnection(rfbScreen);
+        }
         return;
     }
     else
