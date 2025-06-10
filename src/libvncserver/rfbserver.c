@@ -2876,6 +2876,12 @@ rfbProcessClientNormalMessage(rfbClientPtr cl)
 	    return;
 	}
 	rfbStatRecordMessageRcvd(cl, msg.type, sz_rfbClientCutTextMsg+msg.cct.length, sz_rfbClientCutTextMsg+msg.cct.length);
+
+    if (cl->clientCutTextMsgHandlerHook)
+    {
+        cl->clientCutTextMsgHandlerHook(cl, str, msg.cct.length);
+    }
+
 #ifdef LIBVNCSERVER_HAVE_LIBZ
     if (isExtendedCutText) {
         if (msg.cct.length < 4) {

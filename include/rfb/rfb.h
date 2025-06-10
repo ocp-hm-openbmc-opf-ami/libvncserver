@@ -397,6 +397,7 @@ typedef struct sraRegion* sraRegionPtr;
 
 typedef void (*ClientGoneHookPtr)(struct _rfbClientRec* cl);
 typedef void (*ClientFramebufferUpdateRequestHookPtr)(struct _rfbClientRec* cl, rfbFramebufferUpdateRequestMsg* furMsg);
+typedef void (*ClientCutTextMsgHandlerHookPtr)(struct _rfbClientRec* cl, const char* text, uint32_t length);
 
 typedef struct _rfbFileTransferData {
   int fd;
@@ -688,6 +689,12 @@ typedef struct _rfbClientRec {
      * buffer update.
      */
     ClientFramebufferUpdateRequestHookPtr clientFramebufferUpdateRequestHook;
+
+    /**
+     * clientCutTextMsgHandlerHook is added for providing custom handling of
+     * clientCutText messages.
+     */
+    ClientCutTextMsgHandlerHookPtr clientCutTextMsgHandlerHook;
 
     rfbBool useExtDesktopSize;
     int requestedDesktopSizeChange;
