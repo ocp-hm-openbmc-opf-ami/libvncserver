@@ -2308,6 +2308,20 @@ rfbProcessClientNormalMessage(rfbClientPtr cl)
         rfbStatRecordMessageRcvd(cl, msg.type, sz_rfbSetEncodingsMsg+(msg.se.nEncodings*4),sz_rfbSetEncodingsMsg+(msg.se.nEncodings*4));
 
         /*
+         * Count connected clients to determine multi-client mode.
+         * PointerPos encoding causes corruption when multiple clients share
+         * frame buffers.
+         */
+        int clientCount = 0;
+        rfbClientPtr clTemp;
+        LOCK(rfbClientListMutex);
+        for (clTemp = cl->screen->clientHead; clTemp != NULL;
+             clTemp = clTemp->next) {
+            clientCount++;
+        }
+        UNLOCK(rfbClientListMutex);
+
+        /*
          * UltraVNC Client has the ability to adapt to changing network environments
          * So, let's give it a change to tell us what it wants now!
          */
@@ -2402,7 +2416,16 @@ rfbProcessClientNormalMessage(rfbClientPtr cl)
 	        cl->cursorWasChanged = TRUE;
 	        break;
 	    case rfbEncodingPointerPos:
-		if (!cl->enableCursorPosUpdates) {
+        /*
+         * Disable PointerPos in multi-client mode to prevent frame corruption.
+         * TightVNC read-only sessions enable this and cause JPEG stream corruption.
+         */
+        if (clientCount > 1) {
+            rfbLog("PointerPos encoding blocked (multi-client mode: %d clients)\n",
+                   clientCount);
+            break;
+        }
+		 if (!cl->enableCursorPosUpdates) {
 		    rfbLog("Enabling cursor position updates for client %s\n",
 			   cl->host);
 		    cl->enableCursorPosUpdates = TRUE;
