@@ -449,6 +449,7 @@ rfbNewTCPOrUDPClient(rfbScreenInfoPtr rfbScreen,
       cl->requestedDesktopSizeChange = 0;
       cl->lastDesktopSizeChangeError = 0;
       cl->tightEncodingSupport = FALSE; /* RealVNC JPEG Support */
+      cl->desktopName = NULL; /* Per-client desktop name (overrides screen->desktopName) */
 
 #ifdef LIBVNCSERVER_HAVE_LIBZ
       cl->compStreamInited = FALSE;
@@ -608,6 +609,12 @@ rfbClientConnectionGone(rfbClientPtr cl)
 
     rfbLog("Client %s gone\n",cl->host);
     free(cl->host);
+
+    /* Free per-client desktop name if allocated */
+    if (cl->desktopName != NULL) {
+        free((void*)cl->desktopName);
+        cl->desktopName = NULL;
+    }
 	
     if (cl->wsctx != NULL){
         free(cl->wsctx);
@@ -842,7 +849,9 @@ rfbProcessClientInitMessage(rfbClientPtr cl)
     u.si.format.greenMax = Swap16IfLE(u.si.format.greenMax);
     u.si.format.blueMax = Swap16IfLE(u.si.format.blueMax);
 
-    strncpy(u.buf + sz_rfbServerInitMsg, cl->screen->desktopName, 127);
+    /* Use per-client desktop name if set, otherwise fall back to screen default */
+    const char* desktopNameToUse = (cl->desktopName != NULL) ? cl->desktopName : cl->screen->desktopName;
+    strncpy(u.buf + sz_rfbServerInitMsg, desktopNameToUse, 127);
     len = strlen(u.buf + sz_rfbServerInitMsg);
     u.si.nameLength = Swap32IfLE(len);
 

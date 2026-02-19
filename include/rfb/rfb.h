@@ -715,6 +715,9 @@ typedef struct _rfbClientRec {
 #endif
 #endif
     int tightEncodingSupport; /* RealVNC JPEG Support */
+
+    /** Per-client desktop name (overrides screen->desktopName if set) */
+    const char* desktopName;
 } rfbClientRec, *rfbClientPtr;
 
 /**
